@@ -182,6 +182,14 @@ def cmd_crawl(args):
 
 def cmd_stats(args):
     conn = db.connect(config.DB_PATH)
+    if args.milestone == 3:
+        from .matching import m3stats
+
+        if not args.labels:
+            raise SystemExit("--labels is required with --milestone 3")
+        summary = m3stats.write(args.m3, args.labels, args.out, args.src)
+        print(json.dumps(summary["labels"] | {"pairs": summary["split"]["pairs"]}, indent=2))
+        return
     if args.milestone == 2:
         summary = parsestats.write(conn, args.out, example_id=args.example)
     else:
@@ -347,7 +355,12 @@ def main():
     p.add_argument("--progress-every", type=float, default=5, help="minutes between reports")
 
     p = add("stats", cmd_stats, "write report statistics for the Jupyter Book")
-    p.add_argument("--milestone", type=int, choices=[1, 2], default=1)
+    p.add_argument("--milestone", type=int, choices=[1, 2, 3], default=1)
+    p.add_argument("--labels", type=Path, help="milestone 3: folder of labels-<member>.jsonl")
+    p.add_argument(
+        "--m3", type=Path, default=config.DATA_DIR / "m3", help="milestone 3 work folder"
+    )
+    p.add_argument("--src", type=Path, default=config.EXPORT_DIR, help="milestone 3: group tables")
     p.add_argument("--example", help="arXiv ID of the example tree shown in the M2 report")
     p.add_argument("--member", choices=MEMBERS)
     p.add_argument("--out", type=Path, default=config.DATA_DIR / "stats")

@@ -10,7 +10,7 @@ metadata with a machine learning pipeline evaluated by MRR@5.
 |---|---|---|
 | 1 | [Data crawling](./m1/crawling.ipynb) | Done: 25,000 papers, 31,756 versions, 100% success |
 | 2 | [Hierarchical parsing and standardization](./m2/parsing.ipynb) | Done: 30,054 versions parsed (100%), 11.9M elements, 1.0M BibTeX entries |
-| 3 | Reference matching pipeline | Not started |
+| 3 | [Reference matching](./m3/matching.ipynb) | Done: 512 hand-labeled and 47,769 rule-labeled pairs, test MRR@5 1.000 (0.992 with identifiers and titles hidden) |
 
 ## Team and ranges
 
@@ -27,9 +27,9 @@ Each member was assigned about 5,000 arXiv IDs.
 ## Links
 
 - Source code: <https://github.com/ttphat-fitus/IntroDS>
-- Dataset (Hugging Face, Parquet): [`ttphat/introds-arxiv`](https://huggingface.co/datasets/ttphat/introds-arxiv),
-  currently the `papers`, `references`, `elements`, `hierarchy` and `bibtex` tables; it becomes
-  public with Milestone 3.
+- Datasets (Hugging Face, Parquet): one public dataset per member with the six tables of their range
+  (`papers`, `references`, `elements`, `hierarchy`, `bibtex`, `predictions`), for example
+  [`ttphat/introds-m5`](https://huggingface.co/datasets/ttphat/introds-m5).
 - This report: <https://ttphat-fitus.github.io/IntroDS-Book/> (source: <https://github.com/ttphat-fitus/IntroDS-Book>)
 
 ## How this book is built

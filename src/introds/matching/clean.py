@@ -1,5 +1,6 @@
 """Text normalization shared by the automatic labels and the features."""
 
+import math
 import re
 import unicodedata
 
@@ -46,11 +47,17 @@ _ARXIV = re.compile(
 _NOT_NAMES = {"others", "al", "and"}
 
 
+def text_of(value):
+    """String of a field; "" for None and for missing values from pandas (NaN)."""
+    return "" if value is None or (isinstance(value, float) and math.isnan(value)) else str(value)
+
+
 def norm(text):
     """Lowercase ASCII words; LaTeX commands, braces, accents and punctuation removed."""
+    text = text_of(text)
     if not text:
         return ""
-    text = _COMMAND.sub(" ", str(text))
+    text = _COMMAND.sub(" ", text)
     text = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode()
     return " ".join(re.findall(r"[a-z0-9]+", text.lower()))
 
@@ -62,7 +69,7 @@ def tokens(text, stop=True):
 
 def family_name(name):
     """'van der Berg, J.' / 'J. van der Berg' / 'Berg J' -> 'berg' (last word of the family name)."""
-    name = str(name or "").strip()
+    name = text_of(name).strip()
     part = name.split(",")[0] if "," in name else name
     words = [w for w in norm(part).split() if len(w) > 1 or "," in name]
     if not words:
@@ -85,7 +92,7 @@ def arxiv_ids(entry, hide=False):
     """arXiv IDs written in the entry (URL, DOI, venue, title). `hide` returns none of them."""
     if hide:
         return []
-    text = " ".join(str(entry.get(f) or "") for f in ("url", "doi", "journal", "title"))
+    text = " ".join(text_of(entry.get(f)) for f in ("url", "doi", "journal", "title"))
     return [m.lower() for m in _ARXIV.findall(text)]
 
 
@@ -102,7 +109,7 @@ def strip_identifiers(entry, title=False):
     (the secondary experiments)."""
     out = dict(entry, url=None, doi=None)
     for field in ("journal", "title"):
-        out[field] = _ARXIV.sub(" ", str(entry.get(field) or "")) or None
+        out[field] = _ARXIV.sub(" ", text_of(entry.get(field))) or None
     if title:
         out["title"] = None
     return out

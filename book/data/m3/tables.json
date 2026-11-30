@@ -1,0 +1,116 @@
+{
+ "rows": 105603,
+ "shards": 1,
+ "papers": 2525,
+ "rows_per_partition": {
+  "train": 104447,
+  "valid": 602,
+  "test": 554
+ },
+ "rows_with_groundtruth": 48281,
+ "rows_with_5_candidates": 95269,
+ "columns": [
+  {
+   "name": "arxiv_id",
+   "type": "string",
+   "nullable": false
+  },
+  {
+   "name": "partition",
+   "type": "dictionary<values=string, indices=int32, ordered=0>",
+   "nullable": false
+  },
+  {
+   "name": "citation_key",
+   "type": "string",
+   "nullable": false
+  },
+  {
+   "name": "groundtruth_arxiv_id",
+   "type": "string",
+   "nullable": true
+  },
+  {
+   "name": "cand_1",
+   "type": "string",
+   "nullable": true
+  },
+  {
+   "name": "cand_2",
+   "type": "string",
+   "nullable": true
+  },
+  {
+   "name": "cand_3",
+   "type": "string",
+   "nullable": true
+  },
+  {
+   "name": "cand_4",
+   "type": "string",
+   "nullable": true
+  },
+  {
+   "name": "cand_5",
+   "type": "string",
+   "nullable": true
+  }
+ ],
+ "sample": [
+  {
+   "arxiv_id": "2601.08156",
+   "partition": "train",
+   "citation_key": "ref14",
+   "groundtruth_arxiv_id": "2508.12683",
+   "cand_1": "2508.12683",
+   "cand_2": "2502.11705",
+   "cand_3": "2410.21819",
+   "cand_4": "2509.26072",
+   "cand_5": "2509.25250"
+  },
+  {
+   "arxiv_id": "2601.08156",
+   "partition": "train",
+   "citation_key": "ref28",
+   "groundtruth_arxiv_id": "2509.25250",
+   "cand_1": "2509.25250",
+   "cand_2": "2502.11705",
+   "cand_3": "2509.26072",
+   "cand_4": "2410.21819",
+   "cand_5": "2505.19176"
+  },
+  {
+   "arxiv_id": "2601.08156",
+   "partition": "train",
+   "citation_key": "ref4",
+   "groundtruth_arxiv_id": "2508.17281",
+   "cand_1": "2508.17281",
+   "cand_2": "2502.11705",
+   "cand_3": "2509.26072",
+   "cand_4": "2509.25250",
+   "cand_5": "2410.21819"
+  },
+  {
+   "arxiv_id": "2601.08156",
+   "partition": "train",
+   "citation_key": "ref56",
+   "groundtruth_arxiv_id": "2410.21819",
+   "cand_1": "2410.21819",
+   "cand_2": "2508.12683",
+   "cand_3": "2502.11705",
+   "cand_4": "2509.25250",
+   "cand_5": "2509.22502"
+  },
+  {
+   "arxiv_id": "2601.08156",
+   "partition": "train",
+   "citation_key": "ref58",
+   "groundtruth_arxiv_id": "2508.02994",
+   "cand_1": "2508.02994",
+   "cand_2": "2502.11705",
+   "cand_3": "2508.12683",
+   "cand_4": "2509.25250",
+   "cand_5": "2509.26072"
+  }
+ ]
+}

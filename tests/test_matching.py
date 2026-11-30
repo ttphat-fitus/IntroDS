@@ -1,5 +1,6 @@
 """Tests of the Milestone 3 matching pipeline on small synthetic papers. Run: python -m pytest tests"""
 
+import json
 import re
 import sys
 from pathlib import Path
@@ -57,6 +58,10 @@ def test_clean():
     )
     assert clean.damage({"title": "Nature"}) == "short_title"
     assert clean.damage({"title": None}) == "no_title"
+    nan = float("nan")
+    assert clean.norm(nan) == "" and clean.damage({"title": nan}) == "no_title"
+    assert clean.strip_identifiers({"title": nan, "journal": nan})["title"] is None
+    assert clean.arxiv_ids({"title": nan, "url": nan}) == []
 
 
 def test_rules():
@@ -172,3 +177,64 @@ def test_every_feature_is_documented():
     readme = (ROOT / "README.md").read_text()
     documented = set(re.findall(r"^\| `([a-z_0-9]+)` \|", readme, re.MULTILINE))
     assert set(features.FEATURES) <= documented, set(features.FEATURES) - documented
+
+
+def test_m3_statistics_export(tmp_path):
+    from introds.matching import m3stats
+
+    m3, labels_dir, out = tmp_path / "m3", tmp_path / "labels", tmp_path / "out"
+    m3.mkdir()
+    labels_dir.mkdir()
+    rows = [
+        {
+            "arxiv_id": "2601.10000",
+            "citation_key": f"k{j}",
+            "groundtruth_arxiv_id": "r1" if j < 20 else None,
+        }
+        for j in range(22)
+    ]
+    (labels_dir / "labels-m5.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+    split_ = {"2601.10000": {"partition": "test", "pool": "manual", "member": "m5"}}
+    (m3 / "split.json").write_text(json.dumps({"papers": split_}))
+    result = {"chosen": {"model": "lambdamart"}, "scores": {}, "selection": [], "ablation": {}}
+    metrics = {
+        "split": {},
+        "pairs": {},
+        "feature_rows": 2,
+        "results": {"required": result},
+        "timings_s": {"total_s": 1},
+        "peak_rss_bytes": 1,
+    }
+    (m3 / "metrics.json").write_text(json.dumps(metrics))
+    rules = dict.fromkeys(
+        [
+            "threshold",
+            "margin",
+            "tuning_papers",
+            "tuning_grid",
+            "manual_pool_quality",
+            "papers",
+            "pairs",
+            "pairs_per_rule",
+            "seed",
+        ],
+        0,
+    )
+    (m3 / "rules.json").write_text(json.dumps(rules))
+    pairs = pd.DataFrame(
+        {"arxiv_id": ["2601.10000"] * 2, "citation_key": ["k0", "k0"], "ref_arxiv_id": ["r1", "r2"]}
+        | {f: [1.0, 0.0] for f in m3stats.PLOTTED}
+    )
+    pairs.to_parquet(m3 / "pairs.parquet")
+    summary = m3stats.write(m3, labels_dir, out)
+    assert summary["labels"] == {
+        "answered": 22,
+        "pairs": 20,
+        "papers": 1,
+        "pool_papers": 1,
+        "pool_pairs": 20,
+    }
+    features_ = pd.read_parquet(out / "features.parquet")
+    assert features_["match"].tolist() == [True, False]
+    assert all(f.stat().st_size < 1_000_000 for f in out.iterdir())
+    assert "citation_key" not in pd.read_parquet(out / "labels.parquet").columns

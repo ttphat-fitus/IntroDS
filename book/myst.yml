@@ -21,6 +21,9 @@ project:
     - title: "Milestone 2 - Parsing and Standardization"
       children:
         - file: m2/parsing.ipynb
+    - title: "Milestone 3 - Reference Matching"
+      children:
+        - file: m3/matching.ipynb
 site:
   template: book-theme
   options:

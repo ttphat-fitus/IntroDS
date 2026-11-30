@@ -55,7 +55,7 @@ def paper_rows(arxiv_id, entries, refs, tfidf, hide=None):
     r_year = [clean.year_of(r["ref_submission_date"]) for r in refs]
     e_title = [clean.norm(e["title"]) for e in entries]
     e_text = [
-        clean.norm(" ".join(str(e.get(f) or "") for f in ("title", "journal")))
+        clean.norm(" ".join(clean.text_of(e.get(f)) for f in ("title", "journal")))
         + " "
         + " ".join(clean.as_list(e.get("authors")))
         for e in entries
