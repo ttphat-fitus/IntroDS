@@ -208,17 +208,28 @@ def cmd_publish(args):
 
 
 def cmd_label_prepare(args):
-    tasks, pool = label.prepare(
-        args.src, args.member, args.out, args.papers, args.per_paper, args.seed
+    tasks, new = label.prepare(
+        args.src,
+        args.member,
+        args.out,
+        args.papers,
+        args.per_paper,
+        args.seed,
+        args.labels,
+        args.include,
     )
     entries = sum(len(p["entries"]) for p in tasks["papers"])
-    print(f"{args.papers} of {pool} eligible papers, {entries} entries to label -> {args.out}")
+    print(
+        f"{len(tasks['papers'])} papers ({len(new)} new: {', '.join(new) or '-'}), {entries} entries"
+    )
     print(f"Open {args.out / 'label.html'} in a browser")
 
 
 def cmd_label_check(args):
-    problems, summary = label.check(args.labels, args.tasks)
+    problems, warnings, summary = label.check(args.labels, args.tasks)
     print(json.dumps(summary, indent=2))
+    for w in warnings:
+        print("warning:", w)
     if problems:
         raise SystemExit("Problems:\n" + "\n".join(problems))
     print("Labels are valid")
@@ -317,8 +328,14 @@ def main():
     p = add("label-prepare", cmd_label_prepare, "pick papers and build the labelling page", True)
     p.add_argument("--src", type=Path, required=True, help="folder with data/<table>/*.parquet")
     p.add_argument("--out", type=Path, required=True)
-    p.add_argument("--papers", type=int, default=10)
-    p.add_argument("--per-paper", type=int, default=25, help="entries offered per paper (>= 20)")
+    p.add_argument(
+        "--papers", type=int, default=10, help="papers to draw (likely to hold 20 pairs)"
+    )
+    p.add_argument(
+        "--labels", type=Path, help="earlier labels file: its papers and answers are kept"
+    )
+    p.add_argument("--include", nargs="*", default=[], help="extra papers to label first")
+    p.add_argument("--per-paper", type=int, help="offer only N entries per paper (default: all)")
     p.add_argument("--seed", type=int, default=15)
     p = add("label-check", cmd_label_check, "validate a labels file")
     p.add_argument("labels", type=Path)

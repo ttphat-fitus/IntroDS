@@ -45,15 +45,20 @@
 <div id="app"><nav id="papers"></nav><main id="main"></main></div>
 <script>
 const DATA = __DATA__;
-const MIN = DATA.min_entries, KEY = "introds-labels-" + DATA.member, SKIP = "__skip__", NONE = "__none__";
+const MIN = DATA.min_pairs, NEED = DATA.min_papers, KEY = "introds-labels-" + DATA.member, SKIP = "__skip__", NONE = "__none__";
 let state = {};
 try { state = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (e) {}
+// answers of the earlier file, unless this browser already holds a newer answer
+(DATA.preload || []).forEach(r => { const key = r.arxiv_id + "|" + r.citation_key; if (!(key in state)) state[key] = r.groundtruth_arxiv_id === null ? NONE : r.groundtruth_arxiv_id; });
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} };
 let cur = 0, open = null, query = "";
 const k = (p, e) => p.arxiv_id + "|" + e.citation_key;
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
 const tokens = s => new Set((s || "").toLowerCase().match(/[a-z0-9]+/g) || []);
-const labeled = p => p.entries.filter(e => state[k(p, e)] && state[k(p, e)] !== SKIP).length;
+const isPair = v => v && v !== SKIP && v !== NONE;
+const labeled = p => p.entries.filter(e => isPair(state[k(p, e)])).length;
+const answered = p => p.entries.filter(e => state[k(p, e)]).length;
+const refTitle = (p, id) => { const r = p.refs.find(x => x.ref_arxiv_id === id); return r ? r.ref_title : ""; };
 
 // candidates are only sorted by title overlap so the likely ones come first; the choice is yours
 function score(entry, ref) {
@@ -67,16 +72,17 @@ function render() {
   const nav = document.getElementById("papers"); nav.replaceChildren();
   DATA.papers.forEach((p, i) => {
     const n = labeled(p);
-    const b = el("button", "paper" + (i === cur ? " active" : "") + (n >= MIN ? " done" : ""), `${i + 1}. ${p.arxiv_id}  (${n}/${MIN})`);
+    const b = el("button", "paper" + (i === cur ? " active" : "") + (n >= MIN ? " done" : ""),
+      `${p.focus ? "* " : ""}${i + 1}. ${p.arxiv_id}  ${n}/${MIN} pairs, ${answered(p)}/${p.entries.length} done`);
     b.onclick = () => { cur = i; open = null; query = ""; render(); window.scrollTo(0, 0); };
     nav.append(b);
   });
-  const total = DATA.papers.reduce((s, p) => s + Math.min(labeled(p), MIN), 0);
-  document.getElementById("total").textContent = `${total} / ${MIN * DATA.papers.length} required labels`;
+  const ok = DATA.papers.filter(p => labeled(p) >= MIN).length;
+  document.getElementById("total").textContent = `${ok} / ${NEED} papers with ${MIN}+ pairs`;
   const p = DATA.papers[cur], main = document.getElementById("main"); main.replaceChildren();
   const link = el("a", "", "arXiv:" + p.arxiv_id); link.href = "https://arxiv.org/abs/" + p.arxiv_id; link.target = "_blank"; link.rel = "noopener";
   main.append(el("h2", "", p.title || p.arxiv_id), link,
-    el("p", "hint", `${p.refs.length} candidate references, ${p.entries.length} entries. Label at least ${MIN}; skip the ones you cannot judge.`));
+    el("p", "hint", `${p.refs.length} candidate references, ${p.entries.length} entries. A paper counts with ${MIN} matched pairs; answer every entry you can judge, skip the others.`));
   p.entries.forEach(e => main.append(card(p, e)));
   const o = document.querySelector(".card.open"); if (o) o.scrollIntoView({ block: "nearest" });
 }
@@ -86,7 +92,7 @@ function card(p, e) {
   const c = el("section", "card" + (v ? " set" : "") + (isOpen ? " open" : ""));
   const head = el("div", "head");
   head.append(el("b", "", e.citation_key), el("span", "tag", e.entry_type || ""),
-    el("span", "status", v === SKIP ? "skipped" : v === NONE ? "no match" : v ? "-> " + v : ""));
+    el("span", "status", v === SKIP ? "skipped" : v === NONE ? "no match" : v ? "-> " + v + "  " + refTitle(p, v).slice(0, 70) : ""));
   head.onclick = () => { open = isOpen ? null : key; query = ""; render(); };
   c.append(head);
   const f = el("div", "fields");
@@ -129,8 +135,8 @@ function choose(key, v) {
 }
 
 document.getElementById("export").onclick = () => {
-  const short = DATA.papers.filter(p => labeled(p) < MIN).map(p => p.arxiv_id);
-  if (short.length && !confirm(`Fewer than ${MIN} labels for: ${short.join(", ")}.\nDownload anyway?`)) return;
+  const ok = DATA.papers.filter(p => labeled(p) >= MIN).length;
+  if (ok < NEED && !confirm(`Only ${ok} papers have ${MIN}+ pairs (${NEED} needed).\nDownload anyway?`)) return;
   const lines = [];
   DATA.papers.forEach(p => p.entries.forEach(e => {
     const v = state[k(p, e)];

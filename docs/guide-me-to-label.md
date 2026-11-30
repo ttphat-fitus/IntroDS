@@ -1,56 +1,51 @@
-# Guide: label your 10 papers (Milestone 3)
+# Guide: manual labels (Milestone 3)
 
-Each member labels **10 papers of their own ID range by hand** (team total: 50, the spec asks for at
-least 25 papers and 500 entries). You decide, for 20 or more BibTeX entries of each paper, which crawled
-reference it corresponds to. Plan about 2 hours.
+A **label is a matched pair**: a BibTeX entry of a paper and the crawled reference of the same paper that
+it describes. An entry you checked and found no reference for is recorded, but it is not a label. A paper
+counts as manually labeled once it holds **20 pairs**, and every member needs **5 such papers** from their
+own ID range (rulings of the Lab Instructors). Papers you labeled by hand never go through the automatic
+labeling, whether they reach 20 pairs or not.
 
-The labels are the ground truth for training and for the MRR@5 evaluation, so label what you can verify
-and skip what you cannot. Do not use an LLM, a search assistant or the automatic matcher to decide: the
-automatic matcher is evaluated against your labels.
+Label what you can verify and skip what you cannot. Do not use an LLM, a search assistant or the automatic
+matcher to decide: the labels are the ground truth the matcher is measured against.
 
-## 1. Set up
-
-```bash
-git clone https://github.com/ttphat-fitus/IntroDS && cd IntroDS
-pip install -r src/requirements.txt
-```
+## Files
 
 The team shares two Google Drive folders. Nothing in them is committed to GitHub.
 
 | Folder | Content |
 |---|---|
-| [slices](https://drive.google.com/drive/folders/1qn16a7VkWK3DvZ49HXmRrjA6jIe-7YeE?usp=sharing) | `introds-<member>-slice.zip`: the tables of each member's range (the lead uploads) |
-| [labels](https://drive.google.com/drive/folders/1yMr-4YnPiimikHqAHkaEDXNBlY0O3Emk?usp=sharing) | `labels-<member>.jsonl`: the manual labels (each member uploads their own) |
+| [slices](https://drive.google.com/drive/folders/1qn16a7VkWK3DvZ49HXmRrjA6jIe-7YeE?usp=sharing) | `introds-<member>-slice.zip`: the tables of each member's range |
+| [labels](https://drive.google.com/drive/folders/1yMr-4YnPiimikHqAHkaEDXNBlY0O3Emk?usp=sharing) | `label-<member>.html`: your labelling page (the lead uploads); `labels-<member>.jsonl`: your answers (you upload) |
 
-You need your member slice: a folder `data/<table>/*.parquet` with the tables of your range. Download
-`introds-<member>-slice.zip` from the `slices` folder (about 220 MB) and unzip it:
+## Round 2: complete your labels
 
-```bash
-unzip introds-m1-slice.zip -d slice      # creates slice/data/papers, slice/data/bibtex, ...
-```
+Your page `label-<member>.html` already holds every answer of your first file. Papers marked `*` are the
+ones to work on, listed first:
 
-## 2. Build the labelling page
+- papers close to 20 pairs, to finish;
+- new papers drawn for you, likely to hold 20 pairs;
+- entries whose earlier answer did not match their title were cleared: answer them again.
 
-```bash
-cd src
-python -m introds label-prepare --member m1 --src ../slice --out ../labels/m1
-```
+Every entry of each paper is offered now. Answer all the entries of the `*` papers you can judge; the bar at
+the top shows how many papers already have 20 pairs. Stop when it reads `5 / 5`.
 
-It picks 10 papers (at least 20 BibTeX entries, 5 to 150 crawled references), samples 25 entries of each,
-and writes two files. The pick is deterministic (seed 15), so the lead can rebuild it.
+1. Download `label-<member>.html` from the labels folder and open it in a browser (double click).
+2. Label (see below). Progress is saved in that browser.
+3. **Download labels** and upload `labels-<member>.jsonl` to the labels folder, replacing your round 1 file.
 
-- `labels/<member>/label.html`: the labelling page, one file, no server, no internet needed.
-- `labels/<member>/tasks.json`: the papers, entries and candidate references behind the page.
+The lead checks every file with `label-check` and tells you if a paper falls short or an answer needs
+another look.
 
-## 3. Label
+## Labelling
 
-Open `label.html` in a browser (double click). Pick a paper on the left, then an entry:
+Pick a paper on the left, then an entry:
 
 1. Read the entry (title, authors, year, venue, DOI, URL).
-2. Find the reference it describes in the candidate list. Candidates are the references **of the same
-   paper that Semantic Scholar resolved to an arXiv ID**; the likely ones are listed first, and the box
-   filters by title, author or arXiv ID.
-3. Click the candidate. The next unlabeled entry opens.
+2. Find the reference it describes in the candidate list: the references **of the same paper that Semantic
+   Scholar resolved to an arXiv ID**. The likely ones are listed first; the box filters by title, author or
+   arXiv ID.
+3. Click the candidate. The entry shows the title of what you chose; the next unanswered entry opens.
 
 | Situation | Click |
 |---|---|
@@ -62,29 +57,30 @@ Rules of thumb:
 
 - Match the work, not the version: same title and same first author, even if the year differs by one.
 - A DOI or URL containing an arXiv ID is strong evidence. Titles that only share common words are not.
-- When two candidates look equally good, open the arXiv link of the paper at the top of the page and
-  read the reference in the PDF. If you still cannot tell, skip.
-- **No matching reference is a normal and important answer.** Most entries have no arXiv candidate, so
-  expect it often. Do not force a match.
-- Each paper needs **at least 20 labeled entries**; skipped entries do not count. 25 are offered so you
-  can skip a few.
+- After each click, read the title shown on the entry: it must be the entry's own work.
+- When two candidates look equally good, open the arXiv link of the paper at the top of the page and read
+  the reference in the PDF. If you still cannot tell, skip.
+- **No matching reference is a normal answer.** Do not force a match to reach 20.
 
-Progress is saved in your browser. **Download labels** writes `labels-<member>.jsonl` (one JSON object
-per entry: `arxiv_id`, `citation_key`, `groundtruth_arxiv_id` or `null`, `method`, `labeler`).
 **Import** reloads a downloaded file, for example on another machine; skipped entries are not stored.
 
-## 4. Check and send
+## Labels file
+
+One JSON object per answered entry: `arxiv_id`, `citation_key`, `groundtruth_arxiv_id` (the reference, or
+`null` for no matching reference), `method` (`manual`), `labeler`. Only the lines with a reference are labels.
+
+## For the lead: building and checking pages
 
 ```bash
-python -m introds label-check ../labels/m1/labels-m1.jsonl --tasks ../labels/m1/tasks.json
+cd src
+python -m introds label-prepare --member m1 --src ../slice --out ../labels/m1 \
+    --labels labels-m1.jsonl --include 2610.03366 2610.03569 --papers 1
+python -m introds label-check labels-m1.jsonl --tasks ../labels/m1/tasks.json
 ```
 
-It must end with `Labels are valid`: 10 papers, at least 20 labels each, every answer one of the
-paper's candidates. Upload `labels-<member>.jsonl` to the
-[labels](https://drive.google.com/drive/folders/1yMr-4YnPiimikHqAHkaEDXNBlY0O3Emk?usp=sharing) folder.
-Labels are not committed to this repository.
-
-## Which paper is test, validation or training?
-
-`tasks.json` records it, the page does not show it: the first paper is the test paper, the second the
-validation paper and the other eight are training papers. The split is the same for every member.
+- `--labels` keeps the papers and answers of an earlier file; `--include` adds papers to work on first;
+  `--papers N` draws N new papers among those where simple rules already find 25 pairs (only the choice of
+  papers uses the rules, the page never shows their answers). Every entry is offered unless `--per-paper`.
+- `label-check` lists the pairs per paper and the qualifying papers, fails below 5 qualifying papers or on
+  an answer that is not a reference of the paper, and warns when a pair's titles differ.
+- If a paper cannot reach 20 pairs, rebuild the page with `--papers 1` to draw a replacement.
