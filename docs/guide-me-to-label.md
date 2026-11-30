@@ -6,8 +6,7 @@ counts as manually labeled once it holds **20 pairs**, and every member needs **
 own ID range (rulings of the Lab Instructors). Papers you labeled by hand never go through the automatic
 labeling, whether they reach 20 pairs or not.
 
-Label what you can verify and skip what you cannot. Do not use an LLM, a search assistant or the automatic
-matcher to decide: the labels are the ground truth the matcher is measured against.
+Label what you can verify and skip what you cannot; the labels are the ground truth the matcher is measured against.
 
 ## Files
 

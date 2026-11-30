@@ -65,9 +65,26 @@ replaces `data/*` and `README.md` of the repository. `--src` is the folder that 
   ```python
   from datasets import load_dataset
 
-  for table in ["papers", "references", "elements", "hierarchy", "bibtex"]:
+  for table in ["papers", "references", "elements", "hierarchy", "bibtex", "predictions"]:
       row = next(iter(load_dataset("<user>/introds-m1", table, split="train", streaming=True)))
   ```
 - [ ] Row counts match the card (`papers` = 5,000 for every member).
 - [ ] The card links to the report: <https://ttphat-fitus.github.io/IntroDS-Book/>.
-- [ ] After Milestone 3, `predictions` exists and the card lists it.
+- [ ] `predictions` exists, the card lists it, and every `partition` is `train`, `valid` or `test`.
+
+## Adding `predictions` (Milestone 3)
+
+`predictions` is computed once for the whole group (one shared split and one model), so the lead runs the
+matching pipeline and puts `introds-<member>-final.zip` in the
+[slices](https://drive.google.com/drive/folders/1qn16a7VkWK3DvZ49HXmRrjA6jIe-7YeE?usp=sharing) folder: your
+six tables, already sliced. Unzip it and publish it as is:
+
+```bash
+unzip introds-m1-final.zip -d final      # creates final/data/<table>/ for the six tables
+cd src
+python -m introds publish --member m1 --src ../final --out ../data/publish/m1 \
+    --repo <user>/introds-m1 --public
+```
+
+`publish` replaces `data/*` and `README.md` of your repository, so the earlier five tables are uploaded
+again with `predictions`. Then run the checks above.

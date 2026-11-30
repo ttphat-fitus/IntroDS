@@ -235,6 +235,50 @@ def cmd_label_check(args):
     print("Labels are valid")
 
 
+def cmd_auto_label(args):
+    from .matching import autolabel, split
+
+    report = autolabel.run(args.src, args.labels, args.out, args.seed)
+    quality = report["manual_pool_quality"]
+    print(f"{report['papers']} papers, {report['pairs']} pairs {report['pairs_per_rule']}")
+    print(
+        f"rules on the manual pool: precision {quality['precision']:.3f}, recall {quality['recall']:.3f}"
+    )
+    parts = split.run(args.labels, args.out, args.seed)
+    print(f"split: {sum(v['partition'] == 'train' for v in parts.values())} training papers")
+
+
+def cmd_train(args):
+    from .matching import train
+
+    metrics = train.run(args.src, args.labels, args.out)
+    for variant, result in metrics["results"].items():
+        scores = result["scores"][result["chosen"]["model"]]
+        print(variant, result["chosen"], {k: round(v["mrr@5"], 4) for k, v in scores.items()})
+    print(
+        f"{metrics['timings_s']['total_s']:.0f} s, peak RAM {metrics['peak_rss_bytes'] / 2**30:.2f} GiB"
+    )
+
+
+def cmd_predict(args):
+    from .matching import predict
+
+    table = predict.run(args.src, args.labels, args.out)
+    print(f"predictions: {table.num_rows:,} rows -> {args.src / 'data' / 'predictions'}")
+
+
+def cmd_figures(args):
+    from .matching import figures
+
+    print("figures:", ", ".join(figures.run(args.labels, args.out)))
+
+
+def cmd_poster(args):
+    from .matching import poster
+
+    print("poster:", poster.run(args.labels, args.out, args.out / "poster.pptx"))
+
+
 def cmd_backup(args):
     print(f"{backup.backup(config.DB_PATH, args.dest)} versions added to {args.dest}")
 
@@ -340,6 +384,24 @@ def main():
     p = add("label-check", cmd_label_check, "validate a labels file")
     p.add_argument("labels", type=Path)
     p.add_argument("--tasks", type=Path, required=True, help="tasks.json from label-prepare")
+    for name, func, help_ in (
+        (
+            "auto-label",
+            cmd_auto_label,
+            "Milestone 3: automatic labels and the train/valid/test split",
+        ),
+        ("train", cmd_train, "Milestone 3: features, model selection, MRR@5, experiments"),
+        ("predict", cmd_predict, "Milestone 3: write the predictions table into --src"),
+        ("figures", cmd_figures, "Milestone 3: figures and result table for the poster"),
+        ("poster", cmd_poster, "Milestone 3: the A2 portrait poster (.pptx)"),
+    ):
+        p = add(name, func, help_)
+        p.add_argument(
+            "--src", type=Path, default=config.EXPORT_DIR, help="folder with data/<table>/"
+        )
+        p.add_argument("--labels", type=Path, required=True, help="folder of labels-<member>.jsonl")
+        p.add_argument("--out", type=Path, default=config.DATA_DIR / "m3", help="work folder")
+        p.add_argument("--seed", type=int, default=15)
     p = add("backup", cmd_backup, "write an incremental backup")
     p.add_argument("dest", type=Path)
     p = add("restore", cmd_restore, "rebuild the data directory from a backup")

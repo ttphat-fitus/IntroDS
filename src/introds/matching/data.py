@@ -46,7 +46,12 @@ class Corpus:
 def read_labels(path):
     """Label rows of one JSONL file or of every *.jsonl in a folder; later files win on conflicts."""
     path = Path(path)
-    files = sorted(path.glob("*.jsonl")) if path.is_dir() else [path]
+    # hidden files (macOS "._" metadata copied by archivers) are not label files
+    files = (
+        sorted(f for f in path.glob("*.jsonl") if not f.name.startswith("."))
+        if path.is_dir()
+        else [path]
+    )
     rows = {}
     for f in files:
         for line in f.read_text().splitlines():
