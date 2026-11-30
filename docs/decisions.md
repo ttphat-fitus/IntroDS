@@ -3,6 +3,14 @@
 Short records of choices that are not obvious from the code. Newest first.
 Format: date - decision - why - alternatives considered.
 
+## 2026-11-30 - Milestone 3 rulings and choices
+- **Labels are matched pairs.** The Lab Instructors ruled that an entry without a reference is not a label: the 20-per-paper floor counts pairs, |Q| in MRR@5 counts pairs, the split is group-wide (one manual and one automatic paper per member in test and in validation), automatic labels come from rules fixed beforehand, and hand-labeled papers never enter the automatic pool.
+- **Top-up instead of relabeling.** Round 1 reached 20 pairs on 7 of 25 papers; round 2 finished near papers and drew new ones where simple rules already see 25 pairs (only the choice of papers used the rules).
+- **Secondary experiments.** With identifiers or titles visible, a title baseline already scores 0.998 on test, so model choice on validation is a tie (the simplest model is kept). Hiding identifiers, then identifiers and titles, in training and test shows what the learned features add (allowed as extra results by the Lab Instructors).
+- **Manual queries weight.** LambdaMART cannot take per-row weights that mean per-query weights, so a manual query is repeated instead (1 or 5 copies, chosen on validation).
+- **Colab is the benchmark.** The full pipeline ran on a Colab CPU runtime (2 vCPU Xeon @ 2.20 GHz, 12 GB): 57 min 50 s, peak RSS 3.5 GiB, the data fetched once beforehand. The required and identifier-hidden results equal the laptop run; the identifiers-and-title experiment differs by up to 0.01 (another LightGBM / scikit-learn build). The report and poster use the Colab metrics.
+- **`predictions` covers every entry** of the split papers; `groundtruth_arxiv_id` is null when the entry has no matched pair.
+
 ## 2026-11-08 - Manual labels: 10 papers per member, 25 entries offered per paper
 - **Why:** the spec asks for 5 papers per member and at least 20 labeled entries each; labeling 10 papers gives more training signal and the test/validation papers (1 per member each) can be hand-labeled while 8 stay for training. Offering 25 entries lets the labeler skip damaged ones and still reach 20. Papers are picked at random among those with >= 20 BibTeX entries and 5 to 150 crawled references (about 3,000 per range), seed 15, so the pick is reproducible.
 - **Alternatives:** labeling every entry (about 40 per paper, 2x the work), picking papers by hand (selection bias).

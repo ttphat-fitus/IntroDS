@@ -9,7 +9,8 @@ import pyarrow.parquet as pq
 
 from . import ranges
 
-TABLES = ("papers", "references", "elements", "hierarchy", "bibtex")
+TABLES = ("papers", "references", "elements", "hierarchy", "bibtex", "predictions")
+OPTIONAL = {"predictions"}  # Milestone 3, published once the matching has run
 ROWS_PER_SHARD = 1_000_000
 
 CARD = """---
@@ -34,8 +35,7 @@ and their references from Semantic Scholar.
 
 | Table | Rows | Content | Milestone |
 |---|---|---|---|
-{rows}| `predictions` | - | Reference matching results (top-5 candidates) | 3 (to come) |
-
+{rows}
 ## Schemas
 
 **papers**: `arxiv_id` (string, non-null), `title` (string), `authors` (list of strings),
@@ -59,6 +59,12 @@ is itself.
 (list of strings), `year` (int, nullable), `doi`, `journal`, `url`. One row per reference after
 deduplication across versions; `\\cite{{}}` keys in `elements` use these keys.
 
+**predictions**: `arxiv_id` (string, non-null), `partition` (dictionary: `train`, `valid`, `test`),
+`citation_key` (string, non-null), `groundtruth_arxiv_id` (string, nullable: the labeled reference),
+`cand_1` .. `cand_5` (string, nullable; ranked candidate references of the same paper, best first).
+One row per BibTeX entry of the papers used for training, validation and test; the split is shared by
+the whole group, so this slice holds the rows of the papers of this range.
+
 ## Usage
 
 ```python
@@ -81,7 +87,8 @@ def in_span(arxiv_id, member):
 def _slice(files, ids, target):
     """Write the rows of `files` whose arxiv_id is in `ids` as shards of ROWS_PER_SHARD rows."""
     parts = [pq.read_table(f, filters=[("arxiv_id", "in", ids)]) for f in files]
-    table = pa.concat_tables([t for t in parts if t.num_rows]).unify_dictionaries()
+    kept = [t for t in parts if t.num_rows] or parts[:1]
+    table = pa.concat_tables(kept).unify_dictionaries()
     shutil.rmtree(target, ignore_errors=True)
     target.mkdir(parents=True)
     starts = range(0, table.num_rows, ROWS_PER_SHARD)
@@ -91,16 +98,17 @@ def _slice(files, ids, target):
 
 
 def build(src, member, out, repo):
-    """Slice the five tables of `src/data/<table>/*.parquet` into `out`; returns rows per table."""
+    """Slice the tables of `src/data/<table>/*.parquet` into `out`; returns rows per table."""
     src, out = Path(src), Path(out)
     files = {t: sorted((src / "data" / t).glob("*.parquet")) for t in TABLES}
+    files = {t: f for t, f in files.items() if f or t not in OPTIONAL}
     missing = [t for t, f in files.items() if not f]
     if missing:
         raise SystemExit(f"No Parquet shards in {src}/data for: {', '.join(missing)}")
     papers = pa.concat_tables([pq.read_table(f, columns=["arxiv_id"]) for f in files["papers"]])
     ids = [a for a in papers["arxiv_id"].to_pylist() if in_span(a, member)]
     counts = {}
-    for table in TABLES:
+    for table in files:
         counts[table] = _slice(files[table], ids, out / "data" / table)
         print(f"{table}: {counts[table][0]:,} rows in {counts[table][1]} shard(s)", flush=True)
     _, start_month, start_id, end_month, end_id = next(
@@ -114,11 +122,12 @@ def build(src, member, out, repo):
         "elements": "Deduplicated parsed elements across versions | 2",
         "hierarchy": "Per-version node-parent edges | 2",
         "bibtex": "Unified BibTeX entries after deduplication | 2",
+        "predictions": "Reference matching results (top-5 candidates) | 3",
     }
-    rows = "".join(f"| `{t}` | {counts[t][0]:,} | {contents[t]} |\n" for t in TABLES)
+    rows = "".join(f"| `{t}` | {counts[t][0]:,} | {contents[t]} |\n" for t in counts)
     configs = "".join(
         f"  - config_name: {t}\n    data_files:\n      - split: train\n        path: data/{t}/*.parquet\n"
-        for t in TABLES
+        for t in counts
     )
     (out / "README.md").write_text(
         CARD.format(
