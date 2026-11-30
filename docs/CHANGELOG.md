@@ -11,6 +11,11 @@ Fine-grained history lives in git commits.
 - A manual label is a matched pair; a paper counts with 20 pairs and each member needs 5 such papers. `label-prepare` offers every entry, keeps an earlier file's answers (`--labels`), puts `--include` papers first and draws papers likely to hold 20 pairs; `label-check` reports pairs per paper and warns on pairs whose titles differ.
 - `auto-label`, `train`, `predict`, `figures`: the matching pipeline (`src/introds/matching/`): rule-based labels for 500 papers per member, a group-wide split, 16 pair features, a title baseline against logistic regression and LambdaMART chosen on validation, MRR@5 over matched pairs, ablation, error cases, and two secondary experiments (identifiers hidden; identifiers and title hidden).
 - `publish` adds the `predictions` table and its config to the dataset card.
+- `src/colab_parse.ipynb` (Milestone 2 benchmark) and `src/colab_match.ipynb` (Milestone 3 pipeline) run on Colab CPU under GNU time and resume from Drive after a lost runtime.
+- `stats --milestone 3`: small statistics for the report (`summary.json`, `labels.parquet`, `features.parquet`, `errors.csv`, `tables.json`).
+
+### Fixed
+- Missing BibTeX fields read from Parquet (NaN) were turned into the word `nan`: 45,119 entries without a title were classed as short titles and carried a spurious token in the text features.
 - Dependencies: `rapidfuzz`, `scikit-learn`, `lightgbm`, `matplotlib`.
 
 ## Milestone 2 - Parsing and Standardization

@@ -75,7 +75,9 @@ versions. Results are stored per paper in `data/parsed/<paper>.json.gz`; the run
 
 Parsing reads the merged corpus. Rebuild it first when each member crawled separately: `restore` each
 member's backup, then `python -m introds merge <member>.sqlite ...`. Benchmark on a Colab CPU runtime
-under GNU time: `/usr/bin/time -v -o time_parse.txt python -m introds parse`.
+under GNU time: `/usr/bin/time -v -o time_parse.txt python -m introds parse`, or open
+[`src/colab_parse.ipynb`](src/colab_parse.ipynb) on Colab: it rebuilds the merged corpus from the group's
+backups on Hugging Face, runs the benchmark and writes the tables and the report statistics.
 
 ### Dataset
 
@@ -106,6 +108,10 @@ python -m introds publish --member m5 --src ../data/all/hf-full --out ../data/pu
 Work files go to `data/m3/`: `auto-labels.jsonl`, `rules.json`, `split.json`, `pairs.parquet` (features),
 `model.pkl`, `metrics.json`, `errors-<experiment>.csv`, `results.md`, `figures/`, `poster.pptx`. Everything runs offline on
 the project's own data (no pretrained model, no external service) on a CPU-only Colab runtime.
+On Colab, [`src/colab_match.ipynb`](src/colab_match.ipynb) runs every step above under GNU time, saving
+results to Drive step by step so a lost runtime resumes where it stopped (reference run: 57 min 50 s,
+3.5 GiB RAM). `python -m introds stats --milestone 3 --labels ... --src ...` writes the small files the
+report reads (`introds-book/data/m3/`).
 
 #### Labels
 
@@ -213,7 +219,9 @@ data/
 ```
 src/
   requirements.txt
-  colab_crawl.ipynb  run one member's crawl on Colab
+  colab_crawl.ipynb  run one member's crawl on Colab (Milestone 1)
+  colab_parse.ipynb  parse benchmark on Colab (Milestone 2)
+  colab_match.ipynb  matching pipeline on Colab (Milestone 3)
   introds/
     __main__.py    CLI
     config.py      configuration, secret loading

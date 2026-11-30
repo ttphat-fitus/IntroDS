@@ -139,3 +139,18 @@ INTRODS_DATA_DIR=../data/all python -m introds export
 ```
 
 The report notebook picks up every member folder under `introds-book/data/m1/` automatically.
+
+## 8. Milestones 2 and 3 on Colab
+
+Two more notebooks rerun the group-wide steps; they are used by the lead and are not needed to crawl a range.
+Open them the same way as above (browser or VS Code), add `HF_TOKEN` to Colab Secrets (read access to the
+private group datasets), then **Run all**:
+
+| Notebook | What it does | Time |
+|---|---|---|
+| [`src/colab_parse.ipynb`](../src/colab_parse.ipynb) | rebuilds the merged corpus, parse benchmark, Milestone 2 tables and statistics | ~30 min |
+| [`src/colab_match.ipynb`](../src/colab_match.ipynb) | automatic labels, training and the three experiments, `predictions`, figures, statistics | ~60 min |
+
+The matching notebook also needs the five `labels-<member>.jsonl` files: add the team labels folder to *My Drive*
+and set `LABELS_DIR`, or upload a zip when asked. Both keep their results in Drive (`introds-m2-run/`,
+`introds-m3-run/`); after a disconnect, **Run all** again.
