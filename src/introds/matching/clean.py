@@ -97,11 +97,14 @@ def year_of(value):
     return int(match.group(1)) if match else None
 
 
-def strip_identifiers(entry):
-    """Copy of the entry without URL, DOI and arXiv IDs (the hidden-identifier experiment)."""
+def strip_identifiers(entry, title=False):
+    """Copy of the entry without URL, DOI and arXiv IDs, and without its title if `title`
+    (the secondary experiments)."""
     out = dict(entry, url=None, doi=None)
     for field in ("journal", "title"):
         out[field] = _ARXIV.sub(" ", str(entry.get(field) or "")) or None
+    if title:
+        out["title"] = None
     return out
 
 
