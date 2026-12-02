@@ -18,14 +18,7 @@ VARIANT_NAMES = {
     "hidden_identifiers": "IDs hidden",
     "hidden_identifiers_and_title": "IDs + title hidden",
 }
-SHOWN = [
-    "title_jaccard",
-    "title_tfidf",
-    "author_overlap",
-    "year_diff",
-    "text_token_set",
-    "id_match",
-]
+SHOWN = ["title_jaccard", "author_overlap", "year_diff"]  # one feature of each signal
 
 
 def _style():
@@ -91,7 +84,7 @@ def features_figure(pairs, gold, split, path):
     sub = sub[[k in gold for k in keys]]
     pos = [gold[k] == r for k, r in zip(zip(sub.arxiv_id, sub.citation_key), sub.ref_arxiv_id)]
     sub = sub.assign(_pos=pos)
-    fig, axes = plt.subplots(2, 3, figsize=(9, 5))
+    fig, axes = plt.subplots(1, 3, figsize=(10, 2.8))
     for ax, name in zip(axes.flat, SHOWN):
         column = sub[name].dropna()
         bins = np.linspace(column.min(), column.max() if column.max() > column.min() else 1, 21)
@@ -102,9 +95,7 @@ def features_figure(pairs, gold, split, path):
         ax.set(title=name, ylim=(0, 1))
         ax.title.set_fontsize(9)
     axes.flat[0].legend(fontsize=8)
-    fig.suptitle(
-        "Manual pool: share of labeled pairs (match) and other candidates per feature value"
-    )
+    fig.suptitle("Manual pool: share of the matching reference and of other candidates per value")
     plt.tight_layout()
     plt.savefig(path)
     plt.close()

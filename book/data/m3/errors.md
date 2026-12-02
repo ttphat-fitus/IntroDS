@@ -1,0 +1,39 @@
+
+# Error Log
+
+Analysis and observations of LambdaMART's ranking errors, along with potential areas for model improvement.
+
+## Error Analysis and Observations
+
+| Partition | Pool | Rank Gold | entry_title | gold_title | top_title | Potential Causes of Ranking Errors |
+|---|---|---|---|---|---|---|
+| `test` | `auto` | `2` | "Sharp Davies-Gaffney-Grigor’yan lemma on graphs" | "Sharp Davies–Gaffney–Grigor’yan Lemma on graphs" | "Davies-Gaffney-Grigor'yan Lemma on Graphs" | The gold_title contains the complete title, including the word "Sharp", and closely matches the punctuation involving en dashes and apostrophes. However, the top_title omits "Sharp" and may have matching author/year information or slightly stronger auxiliary feature values when identifiers are hidden. |
+| `test` | `manual` | `3` | "All-Electron Self-Consistent GW Approximation: Application to Si, MnO, and NiO" | "All-Electron Self-Consistent GW Approximation: Application to Si, MnO, and NiO" | "Quasiparticle self-consistent GW theory." | Both papers address GW approximation in solid-state and quantum physics, potentially sharing authors, research groups, or publication years. The absence of discriminative title and identifier signals may cause the gold candidate to drop to rank 3. |
+| `valid` | `manual` | `2` | "Iterative Hessian Sketch: Fast and Accurate Solution Approximation for Constrained Least-Squares" | "Iterative Hessian Sketch: Fast and Accurate Solution Approximation for Constrained Least-Squares" | "Newton Sketch: A Near Linear-Time Optimization Algorithm with Linear-Quadratic Convergence" | Both papers belong to the same family of numerical optimization and sketching methods (Hessian Sketch vs. Newton Sketch), potentially sharing authors or publication years. When identifiers and titles are hidden, the model incorrectly ranks a closely related paper at the top position. |
+| `test` | `auto` | `2` | "Mitigating over-smoothing and over-squashing using augmentations of forman-ricci curvature" | "Mitigating over-smoothing and over-squashing using augmentations of forman-ricci curvature" | "Effective Structural Encodings via Local Curvature Profiles" | Both papers focus on curvature and structural encoding in graphs, particularly Graph Neural Networks (GNNs). Potential overlap in authorship and publication year may cause their ranking positions to be swapped between ranks 1 and 2. |
+| `test` | `auto` | `2` | "Effective Structural Encodings via Local Curvature Profiles" | "Effective Structural Encodings via Local Curvature Profiles" | "Mitigating Over-Smoothing and Over-Squashing using Augmentations of Forman-Ricci Curvature" | This is a directly symmetric error case with row 3: each paper is incorrectly ranked first for the other paper's entry. This is a typical indication that paper-level, author-level, or year-level features fail to distinguish between papers published by the same authors in the same year, or that the features lack directional discrimination from entry to candidate. |
+| `valid` | `auto` | `2` | "Generative quantum machine learning via denoising diffusion probabilistic models" | "Generative quantum machine learning via denoising diffusion probabilistic models" | "Holographic deep thermalization for secure and efficient quantum random state generation" | Both papers belong to the fields of quantum machine learning and quantum information. They may share authors or publication years, or the top-ranked candidate may have stronger auxiliary feature values, such as length, frequency, or year-related features, when titles and identifiers are hidden. |
+| `test` | `auto` | `2` | "AM-Thinking-v1: Advancing the Frontier of Reasoning at 32B Scale" | "AM-Thinking-v1: Advancing the Frontier of Reasoning at 32B Scale" | "Not All Correct Answers Are Equal: Why Your Distillation Source Matters" | Both papers address LLM reasoning and knowledge distillation and may share research groups or publication years. In the absence of identifier and title signals, the model may favor candidates with stronger contextual, author-related, or year-related feature values. |
+| `valid` | `auto` | `2` | "The characteristic mapping method for the linear advection of arbitrary sets" | "The characteristic mapping method for the linear advection of arbitrary sets" | "A Characteristic Mapping Method for the two-dimensional incompressible Euler equations" | This case closely resembles a scenario involving the same authors, publication year, or research series on characteristic mapping methods (linear advection vs. two-dimensional incompressible Euler equations). |
+
+## Potential Causes of Ranking Errors
+
+1. **Insufficient discrimination between papers published by the same authors in the same year:** When an author publishes multiple papers within the same year (particularly evident in rows 3 and 4, or papers belonging to the same research direction, as in rows 1, 2, and 7), features such as author surname matching or a publication year difference of zero may produce identical values for both the gold candidate and the incorrect top-ranked candidate. Without more fine-grained discriminative features, such as domain-specific keywords, author ordering, publication venue, document type, or structural title similarity, the model is prone to misranking candidates.
+
+2. **Distribution discrepancy between the auto and manual pools:** Most of the observed errors occur in the `auto` pool (6 out of 8 cases), whereas only 2 cases occur in the `manual` pool (row 1 in the test partition and row 2 in the validation partition). This suggests that the model may be affected by distributional differences or noise in automatically generated labels, particularly if both pools are combined during training without appropriate weighting or label quality validation.
+
+3. **Loss of discriminative signals under ablation settings (`hidden_identifiers` and `hidden_identifiers_and_title`):** Hiding identifiers and weakening or removing title information eliminates the most informative features. Consequently, weaker signals, such as author overlap, publication year matching, string length, or candidate-level statistical features, may dominate the ranking decisions.
+
+4. **Characteristics of the ranking objective (LambdaRank / NDCG):** LambdaMART optimizes candidate rankings within each query group (`query_group`). However, if the score margin between the gold candidate and negative candidates is too small, or if the model develops a bias toward certain high-frequency features in the `auto` pool (which accounts for 6 out of 8 observed errors), minor perturbations in feature values may be sufficient to push the gold candidate down to ranks 2 or 3.
+
+## Potential Improvements in Text Normalization and Feature Engineering
+
+1. **Apply more comprehensive character normalization before text comparison:** In row 0, differences in hyphens and en dashes (`-` vs. `–`), apostrophes (`’` vs. `'`), and letter casing introduce unnecessary discrepancies. Apply Unicode normalization (NFKC), explicitly map dash/hyphen and apostrophe variants to their respective canonical characters, and convert text to lowercase when computing text-matching features.
+
+2. **Introduce more discriminative features for candidates sharing authors and publication years:**
+
+   - Compute title keyword and content n-gram overlap, including Jaccard similarity and token overlap after removing common domain-specific stopwords. Under title-hidden settings, use these features only when permissible auxiliary information or similarity signals are available without violating the ablation constraints.
+
+   - Incorporate query-level confidence signals, such as the score margin between the highest-ranked and second-highest-ranked candidates, or relative candidate rankings within the same citation group.
+
+   - Prevent features sensitive to `arxiv_id` or candidate ordering from introducing unintended position bias.

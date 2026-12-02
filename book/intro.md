@@ -8,7 +8,7 @@ metadata with a machine learning pipeline evaluated by MRR@5.
 
 | Milestone | Topic | Status |
 |---|---|---|
-| 1 | [Data crawling](./m1/crawling.ipynb) | Done: 25,000 papers, 31,756 versions, 100% success |
+| 1 | [Data crawling](./m1/crawling.ipynb) | Done: 25,000 papers processed, 31,756 versions (30,054 with TeX, 1,655 without, 47 missing) |
 | 2 | [Hierarchical parsing and standardization](./m2/parsing.ipynb) | Done: 30,054 versions parsed (100%), 11.9M elements, 1.0M BibTeX entries |
 | 3 | [Reference matching](./m3/matching.ipynb) | Done: 512 hand-labeled and 47,769 rule-labeled pairs, test MRR@5 1.000 (0.992 with identifiers and titles hidden) |
 

@@ -238,3 +238,36 @@ def test_m3_statistics_export(tmp_path):
     assert features_["match"].tolist() == [True, False]
     assert all(f.stat().st_size < 1_000_000 for f in out.iterdir())
     assert "citation_key" not in pd.read_parquet(out / "labels.parquet").columns
+
+
+def test_baselines_rank_by_their_own_signal():
+    from introds.matching.model import AuthorsYear, RuleRanker
+
+    frame = pd.DataFrame(
+        {
+            "id_match": [0.0, 1.0, 0.0],
+            "title_ratio": [100.0, 40.0, 70.0],
+            "title_jaccard": [1.0, 0.2, 0.5],
+            "author_overlap": [0.2, 1.0, float("nan")],
+            "first_author": [0.0, 1.0, float("nan")],
+            "year_diff": [3.0, 0.0, float("nan")],
+        }
+    )
+    rule = RuleRanker().score(frame)
+    assert rule.argmax() == 1 and rule[0] > rule[2]  # identifier beats exact title beats fuzzy
+    authors = AuthorsYear().score(frame)
+    assert authors.argmax() == 1 and authors[0] > authors[2]
+
+
+def test_masking_gate_detects_leaks():
+    from introds.matching import masking
+
+    clean_entry = {"title": None, "url": None, "doi": None, "journal": "Proc. of X"}
+    assert masking.leaks(clean_entry, hide_title=True) == []
+    leaky = clean_entry | {"url": "https://arxiv.org/abs/2001.00001", "journal": "arXiv:2001.00001"}
+    assert {"url", "journal"} <= set(masking.leaks(leaky, hide_title=True))
+    assert masking.leaks({"title": "Some title"}, hide_title=True) == ["title"]
+    frame = pd.DataFrame({"id_match": [0.0, 0.0], "has_id": [0.0, 0.0], "title_ratio": [1.0, 2.0]})
+    with pytest.raises(ValueError):
+        masking.check([clean_entry], frame, hide_title=True)  # title feature still varies
+    assert masking.check([clean_entry], frame.assign(title_ratio=0.0), hide_title=False)

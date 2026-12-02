@@ -105,12 +105,24 @@ python -m introds publish --member m5 --src ../data/all/hf-full --out ../data/pu
     --repo <user>/introds-m5 --public                                                      # adds predictions
 ```
 
+**Quick check** (about two minutes, any laptop, writes to a scratch folder and leaves `data/` alone):
+
+```bash
+python -m introds auto-label --src ../data/all/hf-full --labels ../data/labels/completed --out /tmp/m3-check --limit 20
+python -m introds train      --src ../data/all/hf-full --labels ../data/labels/completed --out /tmp/m3-check --limit 20
+python -m introds validate   --src ../data/all/hf-full                                   # schemas, keys, ID ranges
+```
+
+`--limit` keeps that many papers per member (`auto-label`) or per partition (`train`). `publish` runs the
+same validation on the slice before it uploads. `src/requirements-lock.txt` lists the exact versions of the
+reported results (`pip install -r src/requirements-lock.txt`).
+
 Work files go to `data/m3/`: `auto-labels.jsonl`, `rules.json`, `split.json`, `pairs.parquet` (features),
 `model.pkl`, `metrics.json`, `errors-<experiment>.csv`, `results.md`, `figures/`, `poster.pptx`. Everything runs offline on
 the project's own data (no pretrained model, no external service) on a CPU-only Colab runtime.
 On Colab, [`src/colab_match.ipynb`](src/colab_match.ipynb) runs every step above under GNU time, saving
-results to Drive step by step so a lost runtime resumes where it stopped (reference run: 57 min 50 s,
-3.5 GiB RAM). `python -m introds stats --milestone 3 --labels ... --src ...` writes the small files the
+results to Drive step by step so a lost runtime resumes where it stopped (reference run with the baselines and the
+masking gate: 56 min 35 s, 3.5 GiB RAM). `python -m introds stats --milestone 3 --labels ... --src ...` writes the small files the
 report reads (`introds-book/data/m3/`).
 
 #### Labels
@@ -137,6 +149,27 @@ but are **not labels** and are never scored. Files live outside git (team Drive,
   recall are measured on the manual pool (`rules.json`).
 - **Split** (`split.json`): one for the whole group. Test and validation each take, per member, one manual
   and one automatic paper (an automatic one needs 5+ pairs); all other pool papers train.
+
+#### Auditing automatic labels
+
+The lead draws one fixed sample, creates a separate blinded page for each of two members, and keeps the
+audit key private until both verdict files are returned. The pages show the proposed reference and all
+candidates but omit the rule. Each member downloads a JSONL file after reviewing all 350 entries.
+
+```bash
+python -m introds audit-prepare --src ../data/all/hf-full --auto-labels ../data/m3/auto-labels.jsonl \
+    --out ../data/m3/audit --auditors m4 m5 --seed 15
+python -m introds audit-check ../data/m3/audit/audit-key.json \
+    ../data/m3/audit/audit-labels-m4.jsonl ../data/m3/audit/audit-labels-m5.jsonl \
+    --reviewer-type member --out ../data/m3/audit/results.json --rules ../data/m3/rules.json
+```
+
+`--reviewer-type` says who gave the verdicts and is stated by whoever runs the check; an audit by AI
+reviewers (`ai`) is reported as provisional and must never be presented as a member audit.
+
+Precision includes only pairs both auditors judged decisively. A pair counts as correct when both say
+correct; decisive disagreements count against precision, and an `unsure` verdict excludes the pair from
+precision. All verdicts contribute to Cohen's kappa.
 
 #### Features
 

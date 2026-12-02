@@ -10,10 +10,10 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from . import evaluate, features
+from . import evaluate, features, masking
 from .clean import arxiv_ids, damage, norm
 from .data import Corpus, read_labels
-from .model import Baseline, LambdaMART, LogReg
+from .model import BASELINES, Baseline, LambdaMART, LogReg
 
 MANUAL_COPIES = (1, 5)  # how many times a manual query counts against an automatic one
 LAMBDAMART = ({"num_leaves": 15, "n_estimators": 300}, {"num_leaves": 31, "n_estimators": 600})
@@ -64,7 +64,7 @@ def _train_rows(frame, gold, split, copies):
 
 def _candidates(feature_names):
     """In order of simplicity: on equal validation scores the first one is kept."""
-    yield Baseline()
+    yield from (cls() for cls in BASELINES)
     for copies in MANUAL_COPIES:
         yield copies, LogReg(feature_names)
         for params in LAMBDAMART:
@@ -77,7 +77,7 @@ def _select(frame, gold, split, feature_names):
     valid = _subsets(split, "valid")["all"]
     results, best = [], {}
     for item in _candidates(feature_names):
-        copies, model = (1, item) if isinstance(item, Baseline) else item
+        copies, model = (1, item) if isinstance(item, BASELINES) else item
         f, y, c = _train_rows(frame, gold, split, copies)
         model.fit(f, y, c)
         score = _measure(model, frame, gold, valid)[0]["mrr@5"]
@@ -87,7 +87,7 @@ def _select(frame, gold, split, feature_names):
         )
         if model.name not in best or score > best[model.name][0]:  # ties keep the simpler
             best[model.name] = (score, model, copies)
-    learned = [v for k, v in best.items() if k != Baseline.name]
+    learned = [v for k, v in best.items() if k not in {c.name for c in BASELINES}]
     _, chosen, copies = max(learned, key=lambda v: v[0])  # max keeps the first of equals
     return chosen, copies, {k: v[1] for k, v in best.items()}, results
 
@@ -150,23 +150,55 @@ def _errors(model, frame, gold, split, corpus):
     return rows
 
 
-def run(src, labels_dir, m3_dir):
+def coverage(corpus, frame, gold, split):
+    """Per partition: entries, entries with a candidate list, scored entries (a matched pair whose
+    reference is a candidate) and the matched pairs lost because the reference is no candidate."""
+    candidates = set(zip(frame.arxiv_id, frame.citation_key, frame.ref_arxiv_id))
+    scored_keys = {(a, k) for a, k, _ in candidates}
+    out = {}
+    for part in ("train", "valid", "test"):
+        papers = {a for a, s in split.items() if s["partition"] == part}
+        keys = [(a, e["citation_key"]) for a in papers for e in corpus.entries(a)]
+        pairs = {k: v for k, v in gold.items() if k[0] in papers}
+        out[part] = {
+            "papers": len(papers),
+            "entries": len(keys),
+            "with_candidates": sum(k in scored_keys for k in keys),
+            "matched_pairs": len(pairs),
+            "reference_not_candidate": sum(
+                (a, k, v) not in candidates for (a, k), v in pairs.items()
+            ),
+        }
+    return out
+
+
+def run(src, labels_dir, m3_dir, limit=None):
     started = time.perf_counter()
     m3_dir = Path(m3_dir)
     split = json.loads((m3_dir / "split.json").read_text())["papers"]
     labels, auto = read_labels(labels_dir), read_labels(m3_dir / "auto-labels.jsonl")
-    gold = gold_labels(labels, auto, split)
     corpus = Corpus(src)
     papers = sorted(split)
+    if limit:  # quick check: the first `limit` papers of each partition
+        keep = {
+            p: [a for a in papers if split[a]["partition"] == p][:limit]
+            for p in ("train", "valid", "test")
+        }
+        papers = sorted(a for v in keep.values() for a in v)
+        split = {a: split[a] for a in papers}
+    gold = gold_labels(labels, auto, split)
     train = [a for a in papers if split[a]["partition"] == "train"]
     titles = [e["title"] for a in train for e in corpus.entries(a)]
     titles += [r["ref_title"] for a in train for r in corpus.references(a)]
     tfidf = features.fit_tfidf([norm(t) for t in titles])
-    timings, results = {}, {}
+    timings, results, mask = {}, {}, {}
     for variant in features.VARIANTS:
         t = time.perf_counter()
         frame = features.build(corpus, papers, tfidf, variant)
         timings[f"features_{variant}_s"] = time.perf_counter() - t
+        if features.VARIANTS[variant] is not None:
+            entries = [e for a in papers for e in corpus.entries(a)]
+            mask[variant] = masking.check(entries, frame, features.VARIANTS[variant])
         t = time.perf_counter()
         chosen, copies, per_family, selection = _select(frame, gold, split, features.FEATURES)
         timings[f"training_{variant}_s"] = time.perf_counter() - t
@@ -207,6 +239,7 @@ def run(src, labels_dir, m3_dir):
         errors.to_csv(m3_dir / f"errors-{variant}.csv", index=False)
         if variant == "required":
             model, pairs = chosen, frame
+            cover = coverage(corpus, frame, gold, split)
     with open(m3_dir / "model.pkl", "wb") as f:
         pickle.dump({"model": model, "tfidf": tfidf}, f)
     pairs.to_parquet(m3_dir / "pairs.parquet", index=False)
@@ -220,6 +253,8 @@ def run(src, labels_dir, m3_dir):
             part: sum(1 for k in gold if split[k[0]]["partition"] == part)
             for part in ("train", "valid", "test")
         },
+        "coverage": cover,
+        "masking": mask,
         "feature_rows": len(pairs),
         "results": results,
         "feature_importance": None
