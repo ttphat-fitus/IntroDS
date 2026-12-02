@@ -208,8 +208,25 @@ def cmd_export(args):
         print(f"{table}: {rows} rows in {shards} shard(s)")
 
 
+def cmd_validate(args):
+    from . import validate
+
+    problems = validate.check(args.src, args.member)
+    for line in problems:
+        print("PROBLEM", line)
+    if problems:
+        raise SystemExit(f"{len(problems)} problem(s) found")
+    print("validate: all checks passed")
+
+
 def cmd_publish(args):
+    from . import validate
+
     publish.build(args.src, args.member, args.out, args.repo or "<user>/<dataset>")
+    problems = validate.check(args.out, args.member)  # the slice that would be uploaded
+    if problems:
+        raise SystemExit("Not uploaded, fix first:\n  " + "\n  ".join(problems))
+    print("validate: all checks passed")
     if args.repo:
         publish.upload(args.out, args.repo, private=not args.public)
         print(f"Uploaded to https://huggingface.co/datasets/{args.repo}")
@@ -246,7 +263,9 @@ def cmd_label_check(args):
 def cmd_auto_label(args):
     from .matching import autolabel, split
 
-    report = autolabel.run(args.src, args.labels, args.out, args.seed)
+    report = autolabel.run(
+        args.src, args.labels, args.out, args.seed, args.limit or autolabel.PER_MEMBER
+    )
     quality = report["manual_pool_quality"]
     print(f"{report['papers']} papers, {report['pairs']} pairs {report['pairs_per_rule']}")
     print(
@@ -256,10 +275,29 @@ def cmd_auto_label(args):
     print(f"split: {sum(v['partition'] == 'train' for v in parts.values())} training papers")
 
 
+def cmd_audit_prepare(args):
+    from .matching import audit
+
+    report = audit.prepare(args.auto_labels, args.src, args.out, args.auditors, args.seed)
+    print(json.dumps(report, indent=2))
+
+
+def cmd_audit_check(args):
+    from .matching import audit
+
+    report = audit.check(args.key, args.auditor_a, args.auditor_b, args.reviewer_type)
+    if args.rules:
+        audit.integrate(report, args.rules)
+    if args.out:
+        args.out.parent.mkdir(parents=True, exist_ok=True)
+        args.out.write_text(json.dumps(report, indent=2) + "\n")
+    print(json.dumps(report, indent=2))
+
+
 def cmd_train(args):
     from .matching import train
 
-    metrics = train.run(args.src, args.labels, args.out)
+    metrics = train.run(args.src, args.labels, args.out, args.limit)
     for variant, result in metrics["results"].items():
         scores = result["scores"][result["chosen"]["model"]]
         print(variant, result["chosen"], {k: round(v["mrr@5"], 4) for k, v in scores.items()})
@@ -284,7 +322,19 @@ def cmd_figures(args):
 def cmd_poster(args):
     from .matching import poster
 
-    print("poster:", poster.run(args.labels, args.out, args.out / "poster.pptx"))
+    if args.check:
+        width, height = poster.check(args.check)
+        print(
+            f"{args.check}: one slide, {width:.1f} x {height:.1f} mm (A2 portrait), text sizes ok"
+        )
+        return
+    if not args.labels:
+        raise SystemExit("--labels is required to build the poster")
+    target = args.out / "poster.pptx"
+    if target.exists() and not args.force:  # the delivered poster may have been edited by hand
+        target = args.out / "poster-generated.pptx"
+        print(f"poster.pptx exists, writing {target.name} instead (use --force to replace it)")
+    print("poster:", poster.run(args.labels, args.out, target))
 
 
 def cmd_backup(args):
@@ -397,6 +447,27 @@ def main():
     p = add("label-check", cmd_label_check, "validate a labels file")
     p.add_argument("labels", type=Path)
     p.add_argument("--tasks", type=Path, required=True, help="tasks.json from label-prepare")
+    p = add("validate", cmd_validate, "check the final tables (schema, keys, ID range)")
+    p.add_argument("--src", type=Path, required=True, help="folder with data/<table>/*.parquet")
+    p.add_argument("--member", help="also check that every arxiv_id is in this member's range")
+    p = add("audit-prepare", cmd_audit_prepare, "draw a blinded audit sample and pages")
+    p.add_argument("--src", type=Path, required=True, help="group tables with data/<table>/")
+    p.add_argument("--auto-labels", type=Path, required=True)
+    p.add_argument("--out", type=Path, required=True)
+    p.add_argument("--auditors", nargs=2, required=True, metavar=("A", "B"))
+    p.add_argument("--seed", type=int, default=15)
+    p = add("audit-check", cmd_audit_check, "compute precision and inter-auditor agreement")
+    p.add_argument("key", type=Path, help="audit-key.json kept by the lead")
+    p.add_argument("auditor_a", type=Path)
+    p.add_argument("auditor_b", type=Path)
+    p.add_argument(
+        "--reviewer-type",
+        choices=["member", "ai"],
+        required=True,
+        help="who gave the verdicts; an AI audit is reported as provisional",
+    )
+    p.add_argument("--out", type=Path, help="save the JSON report")
+    p.add_argument("--rules", type=Path, help="merge the result into rules.json")
     for name, func, help_ in (
         (
             "auto-label",
@@ -406,15 +477,33 @@ def main():
         ("train", cmd_train, "Milestone 3: features, model selection, MRR@5, experiments"),
         ("predict", cmd_predict, "Milestone 3: write the predictions table into --src"),
         ("figures", cmd_figures, "Milestone 3: figures and result table for the poster"),
-        ("poster", cmd_poster, "Milestone 3: the A2 portrait poster (.pptx)"),
+        (
+            "poster",
+            cmd_poster,
+            "Milestone 3: the A2 portrait poster (.pptx); --check FILE verifies a file",
+        ),
     ):
         p = add(name, func, help_)
         p.add_argument(
             "--src", type=Path, default=config.EXPORT_DIR, help="folder with data/<table>/"
         )
-        p.add_argument("--labels", type=Path, required=True, help="folder of labels-<member>.jsonl")
+        p.add_argument(
+            "--labels",
+            type=Path,
+            required=name != "poster",
+            help="folder of labels-<member>.jsonl",
+        )
         p.add_argument("--out", type=Path, default=config.DATA_DIR / "m3", help="work folder")
         p.add_argument("--seed", type=int, default=15)
+        if name in ("auto-label", "train"):
+            p.add_argument(
+                "--limit",
+                type=int,
+                help="quick check: papers per member (auto-label) or partition (train)",
+            )
+        if name == "poster":
+            p.add_argument("--check", type=Path, help="verify this .pptx and stop")
+            p.add_argument("--force", action="store_true", help="replace an existing poster.pptx")
     p = add("backup", cmd_backup, "write an incremental backup")
     p.add_argument("dest", type=Path)
     p = add("restore", cmd_restore, "rebuild the data directory from a backup")

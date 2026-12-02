@@ -1,20 +1,20 @@
 	Command being timed: "python -m introds predict --src ../data/hf --labels ../data/labels/completed --out ../data/m3"
-	User time (seconds): 17.04
-	System time (seconds): 4.20
-	Percent of CPU this job got: 103%
-	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:20.44
+	User time (seconds): 16.50
+	System time (seconds): 3.58
+	Percent of CPU this job got: 105%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:18.99
 	Average shared text size (kbytes): 0
 	Average unshared data size (kbytes): 0
 	Average stack size (kbytes): 0
 	Average total size (kbytes): 0
-	Maximum resident set size (kbytes): 2009052
+	Maximum resident set size (kbytes): 1994232
 	Average resident set size (kbytes): 0
-	Major (requiring I/O) page faults: 118
-	Minor (reclaiming a frame) page faults: 479026
-	Voluntary context switches: 354
-	Involuntary context switches: 3519
+	Major (requiring I/O) page faults: 133
+	Minor (reclaiming a frame) page faults: 476469
+	Voluntary context switches: 326
+	Involuntary context switches: 2608
 	Swaps: 0
-	File system inputs: 12040
+	File system inputs: 13904
 	File system outputs: 8120
 	Socket messages sent: 0
 	Socket messages received: 0

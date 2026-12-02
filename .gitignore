@@ -25,3 +25,4 @@ __pycache__/
 .venv/
 .DS_Store
 src/introds/matching/poster.py
+misc/

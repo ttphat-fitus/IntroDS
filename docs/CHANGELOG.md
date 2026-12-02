@@ -6,10 +6,17 @@ Fine-grained history lives in git commits.
 ## Milestone 3 - Matching
 
 ### Added
+- `audit-prepare` / `audit-check`: draw the fixed 150 fuzzy, 100 identifier and 100 exact-title audit sample, generate independently answerable blinded pages, and report per-rule precision with Wilson intervals and inter-auditor agreement.
+- `audit-check --reviewer-type member|ai` is required: the person running the check states who gave the verdicts, and an `ai` audit is reported as provisional (an earlier build marked it final).
+- `poster --check FILE` verifies a poster (one slide, A2 portrait, text sizes); `poster` no longer replaces an existing `poster.pptx` unless `--force` is given.
+- `audit-check --rules` adds completed verdicts to `rules.json`; M3 statistics and the matching chapter now show audited precision when available and explicitly say "audit pending" beforehand.
 - `label-prepare` / `label-check`: pick 10 papers per member, build a self-contained labelling page, validate the labels (`docs/guide-me-to-label.md`).
 - `docs/hf-structure.md`: layout of the personal Hugging Face submissions.
 - A manual label is a matched pair; a paper counts with 20 pairs and each member needs 5 such papers. `label-prepare` offers every entry, keeps an earlier file's answers (`--labels`), puts `--include` papers first and draws papers likely to hold 20 pairs; `label-check` reports pairs per paper and warns on pairs whose titles differ.
 - `auto-label`, `train`, `predict`, `figures`: the matching pipeline (`src/introds/matching/`): rule-based labels for 500 papers per member, a group-wide split, 16 pair features, a title baseline against logistic regression and LambdaMART chosen on validation, MRR@5 over matched pairs, ablation, error cases, and two secondary experiments (identifiers hidden; identifiers and title hidden).
+- `validate` checks the final tables (schemas, keys across tables, ID range, candidates of the same paper); `publish` runs it on the slice before uploading. `--limit` on `auto-label` and `train` gives a quick check; `src/requirements-lock.txt` pins the versions of the reported results.
+- Matching evaluation: rule-ranker and authors+year baselines in all experiments, a coverage table of the test set, a masking gate for the hidden experiments, audit tools (`audit-prepare`, `audit-check`) for the automatic labels.
+- Poster rebuilt from the result files with page-size (A2) and font-size checks; chapter of Milestone 3 and wording of Milestone 1 ("processed" against "downloaded") updated after an external review.
 - `publish` adds the `predictions` table and its config to the dataset card.
 - `src/colab_parse.ipynb` (Milestone 2 benchmark) and `src/colab_match.ipynb` (Milestone 3 pipeline) run on Colab CPU under GNU time and resume from Drive after a lost runtime.
 - `stats --milestone 3`: small statistics for the report (`summary.json`, `labels.parquet`, `features.parquet`, `errors.csv`, `tables.json`).

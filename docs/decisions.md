@@ -3,12 +3,18 @@
 Short records of choices that are not obvious from the code. Newest first.
 Format: date - decision - why - alternatives considered.
 
+## 2026-12-02 - Conservative scoring for the automatic-label audit
+- **Why:** an audited pair counts as correct only when both independent auditors mark it correct. Precision includes a pair only when both give a decisive `correct` or `wrong` verdict; a disagreement remains in the denominator and counts against precision. If either auditor is unsure, the pair is excluded from precision but stays in the agreement calculation. This makes the Wilson interval describe only pairs both auditors could judge and avoids treating a split verdict as confirmed correctness.
+- **Alternatives:** count one auditor's verdict as truth (not independent), or drop disagreements (would inflate precision).
+- **Blinding:** the lead-only audit key stores the proposal and rule. Each self-contained HTML page shows the proposed reference and all same-paper candidates but receives no rule field. Pages use separate local-storage namespaces and record the member ID as auditor.
+- **Reporting:** `audit-check --rules` stores the completed report in `rules.json`; `m3stats` exports it for the chapter. Until verdicts exist, the chapter explicitly says the independent audit is pending.
+
 ## 2026-11-30 - Milestone 3 rulings and choices
 - **Labels are matched pairs.** The Lab Instructors ruled that an entry without a reference is not a label: the 20-per-paper floor counts pairs, |Q| in MRR@5 counts pairs, the split is group-wide (one manual and one automatic paper per member in test and in validation), automatic labels come from rules fixed beforehand, and hand-labeled papers never enter the automatic pool.
 - **Top-up instead of relabeling.** Round 1 reached 20 pairs on 7 of 25 papers; round 2 finished near papers and drew new ones where simple rules already see 25 pairs (only the choice of papers used the rules).
 - **Secondary experiments.** With identifiers or titles visible, a title baseline already scores 0.998 on test, so model choice on validation is a tie (the simplest model is kept). Hiding identifiers, then identifiers and titles, in training and test shows what the learned features add (allowed as extra results by the Lab Instructors).
 - **Manual queries weight.** LambdaMART cannot take per-row weights that mean per-query weights, so a manual query is repeated instead (1 or 5 copies, chosen on validation).
-- **Colab is the benchmark.** The full pipeline ran on a Colab CPU runtime (2 vCPU Xeon @ 2.20 GHz, 12 GB): 57 min 50 s, peak RSS 3.5 GiB, the data fetched once beforehand. A laptop rerun of the final code reproduces every Colab score; an earlier laptop run, made before the last code changes, differed by up to 0.01 in the identifiers-and-title experiment. The report and poster use the Colab metrics; the files of the laptop rerun (equal scores, same split) back the `predictions` table.
+- **Colab is the benchmark.** The whole matching pipeline (automatic labels, three experiments with five rankers, masking gate, predictions) ran on a Colab CPU runtime (2 vCPU Xeon @ 2.20 GHz, 12 GB): 56 min 35 s, peak RSS 3.5 GiB (`train` 55 min 47 s), the data fetched once beforehand. This rerun, made after the baselines and the masking gate were added, reproduces every score, the coverage table and the masking counts of a laptop run of the same code. The report and poster use these Colab files; an earlier Colab run (57 min 50 s) predates the baselines.
 - **`predictions` covers every entry** of the split papers; `groundtruth_arxiv_id` is null when the entry has no matched pair.
 
 ## 2026-11-08 - Manual labels: 10 papers per member, 25 entries offered per paper
@@ -75,3 +81,10 @@ Format: date - decision - why - alternatives considered.
 
 ## 2026-10-15 - Two repositories
 - **Why:** spec requires the Jupyter Book in a separate public repository. The crawler exports small summary files into the book repo's `data/` so figures are generated at build time.
+
+## 2026-12-02 - Answers to the poster review
+- **Baselines.** Added a rule ranker (the labeling rules as a ranker) and an authors+year baseline. Scores of the models and the chosen model did not change, so `predictions` stay as published. The rule ranker scores 1.000 on the required task because the automatic labels come from the same rules; the authors+year baseline scores 0.981 against 0.992 for LambdaMART with IDs and titles hidden.
+- **Masking.** `masking.check` stops a hidden experiment if a URL, DOI or arXiv ID remains, the title is not empty, or a hidden feature still varies (105,603 entries checked, no leak).
+- **Audit.** The 350 sampled automatic pairs were audited blind (rule hidden) by two members, Phát (`ttphat`) and Quốc (`lkquoc`), as stated by the lead: precision 0.987 for the fuzzy rule (148 of 150), 1.000 for identifier and exact title (100 of 100 each), 95% intervals 0.953 to 0.996 and 0.963 to 1.000, agreement 99.7% (kappa 0.665). An earlier pre-review by two AI reviewers had given exactly the same verdicts; it is kept only as a cross-check and is not the reported audit. `audit-check` now requires `--reviewer-type`, so the reported type is stated by whoever runs it.
+- **Poster.** A2 portrait (420 x 594 mm; the claim that it was A1 was not reproduced), asserted in code; running text 20 pt, anything else at least 14 pt.
+- **Not done.** An independent manual hard-case test set (needs new labels and changes the shared split).

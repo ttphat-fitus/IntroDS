@@ -167,8 +167,11 @@ def write(m3_dir, labels_dir, out_dir, src=None):
         | {
             k: rules[k]
             for k in ("manual_pool_quality", "papers", "pairs", "pairs_per_rule", "seed")
-        },
+        }
+        | {"audit": rules.get("audit")},
         "split": {"papers": metrics["split"], "pairs": metrics["pairs"], "held_out": held_out},
+        "coverage": metrics.get("coverage"),
+        "masking": metrics.get("masking"),
         "feature_rows": metrics["feature_rows"],
         "results": metrics["results"],
         "baseline_errors": baseline_errors,

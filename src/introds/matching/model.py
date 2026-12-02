@@ -23,6 +23,45 @@ class Baseline:
         return frame["title_jaccard"].to_numpy() + frame["title_ratio"].to_numpy() / 1000
 
 
+class RuleRanker:
+    """The automatic labeling rules as a ranker: identifier, then exact title, then title similarity."""
+
+    name = "rule-ranker"
+    features = ("id_match", "title_ratio", "title_jaccard")
+
+    def fit(self, frame, y, copies):
+        return self
+
+    def score(self, frame):
+        return (
+            frame["id_match"].to_numpy() * 1e4
+            + (frame["title_ratio"].to_numpy() >= 100) * 1e3
+            + frame["title_ratio"].to_numpy()
+            + frame["title_jaccard"].to_numpy()
+        )
+
+
+class AuthorsYear:
+    """Author overlap, first author and year only: what the hardest experiment can still use."""
+
+    name = "authors-year-baseline"
+    features = ("author_overlap", "first_author", "year_diff")
+
+    def fit(self, frame, y, copies):
+        return self
+
+    def score(self, frame):
+        year = frame["year_diff"].fillna(10).to_numpy()
+        return (
+            frame["author_overlap"].fillna(0).to_numpy()
+            + frame["first_author"].fillna(0).to_numpy() * 0.1
+            - year * 0.001
+        )
+
+
+BASELINES = (Baseline, RuleRanker, AuthorsYear)
+
+
 class LogReg:
     name = "logistic-regression"
 
