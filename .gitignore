@@ -24,5 +24,4 @@ __pycache__/
 .ipynb_checkpoints/
 .venv/
 .DS_Store
-src/introds/matching/poster.py
 misc/
